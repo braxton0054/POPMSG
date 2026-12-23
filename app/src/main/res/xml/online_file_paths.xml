@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path
+        name="online_transfers"
+        path="online_transfers/" />
+    <files-path
+        name="mms_pdus"
+        path="mms_pdus/" />
+    <files-path
+        name="mms_media"
+        path="mms_media/" />
+    <files-path
+        name="call_recordings"
+        path="call_recordings/" />
+</paths>

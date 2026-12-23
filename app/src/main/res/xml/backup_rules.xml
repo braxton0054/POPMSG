@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude local databases containing vault PIN hashes, hidden thread flags, and online chat history -->
+    <exclude domain="database" path="popmsg_database" />
+    <exclude domain="database" path="popmsg_database-shm" />
+    <exclude domain="database" path="popmsg_database-wal" />
+    <exclude domain="database" path="online_chat_database" />
+    <exclude domain="database" path="online_chat_database-shm" />
+    <exclude domain="database" path="online_chat_database-wal" />
+
+    <!-- Exclude session tokens, online prefs, and SIM prefs -->
+    <exclude domain="sharedpref" path="online_session_prefs.xml" />
+    <exclude domain="sharedpref" path="popmsg_online_prefs.xml" />
+    <exclude domain="sharedpref" path="popmsg_sim_prefs.xml" />
+
+    <!-- Exclude cryptographic keys, P2P file transfers, call recordings, and cached MMS media/PDUs -->
+    <exclude domain="file" path="online_keys" />
+    <exclude domain="file" path="online_transfers" />
+    <exclude domain="file" path="call_recordings" />
+    <exclude domain="file" path="mms_media" />
+    <exclude domain="file" path="mms_pdus" />
+</full-backup-content>

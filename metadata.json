@@ -1,0 +1,6 @@
+{
+  "name": "PopMsg",
+  "description": "Colorful, super-animated SMS-style messaging app with live gradient chat themes, bouncing emoji reactions, floating particle backgrounds, and quick system SMS handoff.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

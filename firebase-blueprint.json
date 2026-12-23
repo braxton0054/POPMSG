@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Owner account profile indexed by Firebase Auth UID",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "username": { "type": "string", "description": "Owner phone number or handle" },
+        "handleKey": { "type": "string", "description": "Normalized lookup key for directory discovery" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "bio": { "type": "string", "description": "User bio" },
+        "publicKeyB64": { "type": "string", "description": "Public ECDH encryption key in Base64" },
+        "publicKeyFingerprint": { "type": "string", "description": "Key fingerprint" },
+        "avatarGradientStart": { "type": "integer", "description": "Gradient start ARGB color" },
+        "avatarGradientEnd": { "type": "integer", "description": "Gradient end ARGB color" },
+        "isOnline": { "type": "boolean", "description": "Online presence status" },
+        "lastSeenAt": { "type": "integer", "description": "Last seen epoch ms" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "username", "handleKey", "displayName", "publicKeyB64", "createdAt", "updatedAt"]
+    },
+    "DirectoryEntry": {
+      "title": "Directory Entry",
+      "description": "Normalized phone/handle lookup document mapping handleKey to a user's public discovery profile",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "username": { "type": "string", "description": "Owner phone number or handle" },
+        "handleKey": { "type": "string", "description": "Normalized lookup key matching document ID" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "bio": { "type": "string", "description": "User bio" },
+        "publicKeyB64": { "type": "string", "description": "Public ECDH encryption key in Base64" },
+        "publicKeyFingerprint": { "type": "string", "description": "Key fingerprint" },
+        "avatarGradientStart": { "type": "integer", "description": "Gradient start ARGB color" },
+        "avatarGradientEnd": { "type": "integer", "description": "Gradient end ARGB color" },
+        "isOnline": { "type": "boolean", "description": "Online presence status" },
+        "lastSeenAt": { "type": "integer", "description": "Last seen epoch ms" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "username", "handleKey", "displayName", "publicKeyB64", "createdAt", "updatedAt"]
+    },
+    "WebRtcSignal": {
+      "title": "WebRTC Signal",
+      "description": "Ephemeral WebRTC SDP/ICE handshake message delivered to peer's inbox",
+      "type": "object",
+      "properties": {
+        "fromUserId": { "type": "string", "description": "Sender Firebase Auth UID" },
+        "type": {
+          "type": "string",
+          "enum": ["offer", "answer", "ice", "call_offer", "call_answer", "call_ice", "call_end", "call_decline"],
+          "description": "WebRTC signal type for data or online voice call"
+        },
+        "sdp": { "type": "string", "description": "SDP offer or answer body" },
+        "fromPublicKeyB64": { "type": "string", "description": "Sender E2EE public key" },
+        "sdpMid": { "type": "string", "description": "ICE sdpMid" },
+        "sdpMLineIndex": { "type": "integer", "description": "ICE sdpMLineIndex" },
+        "candidate": { "type": "string", "description": "ICE candidate string" },
+        "callId": { "type": "string", "description": "Unique identifier for an Online Voice Call session" },
+        "fromPhoneNumber": { "type": "string", "description": "Caller real phone number or handle" },
+        "fromDisplayName": { "type": "string", "description": "Caller display name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["fromUserId", "type", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-only user profile documents indexed by Firebase Auth UID"
+    },
+    "/profiles/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Public E2EE discovery & presence metadata indexed by Firebase Auth UID (get only for peers)"
+    },
+    "/directory/{handleKey}": {
+      "schema": { "$ref": "DirectoryEntry" },
+      "description": "Exact-match phone number / username lookup documents (get only, no enumeration)"
+    },
+    "/users/{userId}/signals/{signalId}": {
+      "schema": { "$ref": "WebRtcSignal" },
+      "description": "WebRTC signaling inbox for a recipient user"
+    }
+  }
+}

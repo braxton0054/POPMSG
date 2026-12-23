@@ -1,0 +1,151 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 64 &&
+             data.handleKey is string && isValidId(data.handleKey) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 128 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 256)) &&
+             data.publicKeyB64 is string && data.publicKeyB64.size() >= 1 && data.publicKeyB64.size() <= 512 &&
+             (!('publicKeyFingerprint' in data) || (data.publicKeyFingerprint is string && data.publicKeyFingerprint.size() <= 128)) &&
+             (!('avatarGradientStart' in data) || data.avatarGradientStart is int) &&
+             (!('avatarGradientEnd' in data) || data.avatarGradientEnd is int) &&
+             (!('isOnline' in data) || data.isOnline is bool) &&
+             (!('lastSeenAt' in data) || data.lastSeenAt is int) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidSignal(data) {
+      return data.fromUserId is string && data.fromUserId.size() >= 1 && data.fromUserId.size() <= 128 &&
+             data.type in ['offer', 'answer', 'ice', 'call_offer', 'call_answer', 'call_ice', 'call_end', 'call_decline', 'call_rec_start', 'call_rec_stop'] &&
+             (!('sdp' in data) || (data.sdp is string && data.sdp.size() <= 16384)) &&
+             (!('fromPublicKeyB64' in data) || (data.fromPublicKeyB64 is string && data.fromPublicKeyB64.size() <= 512)) &&
+             (!('sdpMid' in data) || (data.sdpMid is string && data.sdpMid.size() <= 64)) &&
+             (!('sdpMLineIndex' in data) || data.sdpMLineIndex is int) &&
+             (!('candidate' in data) || (data.candidate is string && data.candidate.size() <= 2048)) &&
+             (!('callId' in data) || (data.callId is string && data.callId.size() <= 64)) &&
+             (!('fromPhoneNumber' in data) || (data.fromPhoneNumber is string && data.fromPhoneNumber.size() <= 64)) &&
+             (!('fromDisplayName' in data) || (data.fromDisplayName is string && data.fromDisplayName.size() <= 128)) &&
+             data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'username', 'handleKey', 'displayName', 'publicKeyB64', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'handleKey', 'displayName', 'bio', 'publicKeyB64', 'publicKeyFingerprint', 'avatarGradientStart', 'avatarGradientEnd', 'isOnline', 'lastSeenAt', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'handleKey', 'displayName', 'bio', 'publicKeyB64', 'publicKeyFingerprint', 'avatarGradientStart', 'avatarGradientEnd', 'isOnline', 'lastSeenAt', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+      match /signals/{signalId} {
+        allow get, delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(signalId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(signalId) &&
+                         incoming().fromUserId == request.auth.uid &&
+                         incoming().keys().hasAll(['fromUserId', 'type', 'createdAt']) &&
+                         incoming().keys().hasOnly(['fromUserId', 'type', 'sdp', 'fromPublicKeyB64', 'sdpMid', 'sdpMLineIndex', 'candidate', 'callId', 'fromPhoneNumber', 'fromDisplayName', 'createdAt']) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         isValidSignal(incoming()) &&
+                         exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+      }
+    }
+
+    match /profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'username', 'handleKey', 'displayName', 'publicKeyB64', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'handleKey', 'displayName', 'bio', 'publicKeyB64', 'publicKeyFingerprint', 'avatarGradientStart', 'avatarGradientEnd', 'isOnline', 'lastSeenAt', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'handleKey', 'displayName', 'bio', 'publicKeyB64', 'publicKeyFingerprint', 'avatarGradientStart', 'avatarGradientEnd', 'isOnline', 'lastSeenAt', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+    }
+
+    match /directory/{handleKey} {
+      allow get: if isSignedIn() && isValidId(handleKey);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(handleKey) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().handleKey == handleKey &&
+                       incoming().keys().hasAll(['userId', 'username', 'handleKey', 'displayName', 'publicKeyB64', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'handleKey', 'displayName', 'bio', 'publicKeyB64', 'publicKeyFingerprint', 'avatarGradientStart', 'avatarGradientEnd', 'isOnline', 'lastSeenAt', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(handleKey) &&
+                       isValidUserProfile(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().handleKey == existing().handleKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'bio', 'publicKeyB64', 'publicKeyFingerprint', 'avatarGradientStart', 'avatarGradientEnd', 'isOnline', 'lastSeenAt', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(handleKey) && existing().userId == request.auth.uid;
+    }
+  }
+}
